@@ -60,6 +60,7 @@ fun KanbanBoardContent(
     snapshot: BoardSnapshot,
     isBoardOverviewMode: Boolean,
     onTaskClick: (KanbanTask) -> Unit,
+    onHistoryClick: (KanbanTask) -> Unit,
     onMoveTask: (String, TaskStatus) -> Unit,
     onQuickAddForStatus: (TaskStatus) -> Unit,
     modifier: Modifier = Modifier
@@ -81,6 +82,7 @@ fun KanbanBoardContent(
                         status = TaskStatus.PENDENTE,
                         tasks = snapshot.pendingTasks,
                         onTaskClick = onTaskClick,
+                        onHistoryClick = onHistoryClick,
                         onMoveTask = onMoveTask,
                         onQuickAdd = { onQuickAddForStatus(TaskStatus.PENDENTE) },
                         modifier = Modifier
@@ -91,6 +93,7 @@ fun KanbanBoardContent(
                         status = TaskStatus.INICIADO,
                         tasks = snapshot.startedTasks,
                         onTaskClick = onTaskClick,
+                        onHistoryClick = onHistoryClick,
                         onMoveTask = onMoveTask,
                         onQuickAdd = { onQuickAddForStatus(TaskStatus.INICIADO) },
                         modifier = Modifier
@@ -101,6 +104,7 @@ fun KanbanBoardContent(
                         status = TaskStatus.CONCLUIDO,
                         tasks = snapshot.doneTasks,
                         onTaskClick = onTaskClick,
+                        onHistoryClick = onHistoryClick,
                         onMoveTask = onMoveTask,
                         onQuickAdd = { onQuickAddForStatus(TaskStatus.CONCLUIDO) },
                         modifier = Modifier
@@ -124,6 +128,7 @@ fun KanbanBoardContent(
                         status = TaskStatus.PENDENTE,
                         tasks = snapshot.pendingTasks,
                         onTaskClick = onTaskClick,
+                        onHistoryClick = onHistoryClick,
                         onMoveTask = onMoveTask,
                         onQuickAdd = { onQuickAddForStatus(TaskStatus.PENDENTE) },
                         modifier = Modifier
@@ -134,6 +139,7 @@ fun KanbanBoardContent(
                         status = TaskStatus.INICIADO,
                         tasks = snapshot.startedTasks,
                         onTaskClick = onTaskClick,
+                        onHistoryClick = onHistoryClick,
                         onMoveTask = onMoveTask,
                         onQuickAdd = { onQuickAddForStatus(TaskStatus.INICIADO) },
                         modifier = Modifier
@@ -144,6 +150,7 @@ fun KanbanBoardContent(
                         status = TaskStatus.CONCLUIDO,
                         tasks = snapshot.doneTasks,
                         onTaskClick = onTaskClick,
+                        onHistoryClick = onHistoryClick,
                         onMoveTask = onMoveTask,
                         onQuickAdd = { onQuickAddForStatus(TaskStatus.CONCLUIDO) },
                         modifier = Modifier
@@ -158,6 +165,7 @@ fun KanbanBoardContent(
                 CompactSwipeableKanban(
                     snapshot = snapshot,
                     onTaskClick = onTaskClick,
+                    onHistoryClick = onHistoryClick,
                     onMoveTask = onMoveTask,
                     onQuickAddForStatus = onQuickAddForStatus
                 )
@@ -170,6 +178,7 @@ fun KanbanBoardContent(
 private fun CompactSwipeableKanban(
     snapshot: BoardSnapshot,
     onTaskClick: (KanbanTask) -> Unit,
+    onHistoryClick: (KanbanTask) -> Unit,
     onMoveTask: (String, TaskStatus) -> Unit,
     onQuickAddForStatus: (TaskStatus) -> Unit
 ) {
@@ -270,6 +279,7 @@ private fun CompactSwipeableKanban(
                 status = stage,
                 tasks = tasks,
                 onTaskClick = onTaskClick,
+                onHistoryClick = onHistoryClick,
                 onMoveTask = onMoveTask,
                 onQuickAdd = { onQuickAddForStatus(stage) },
                 showHeader = false,
@@ -286,6 +296,7 @@ private fun KanbanColumnPane(
     status: TaskStatus,
     tasks: List<KanbanTask>,
     onTaskClick: (KanbanTask) -> Unit,
+    onHistoryClick: (KanbanTask) -> Unit,
     onMoveTask: (String, TaskStatus) -> Unit,
     onQuickAdd: () -> Unit,
     modifier: Modifier = Modifier,
@@ -371,6 +382,7 @@ private fun KanbanColumnPane(
                         KanbanTaskCard(
                             task = task,
                             onCardClick = { onTaskClick(task) },
+                            onHistoryClick = { onHistoryClick(task) },
                             onMoveStatus = { next -> onMoveTask(task.id, next) }
                         )
                     }

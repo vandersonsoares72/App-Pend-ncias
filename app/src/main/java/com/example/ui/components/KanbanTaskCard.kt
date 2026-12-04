@@ -23,13 +23,18 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -53,6 +58,7 @@ import com.example.data.TaskStatus
 import com.example.ui.theme.LocalKanbanColors
 import com.example.ui.theme.PriorityLow
 import com.example.ui.theme.PriorityMedium
+import com.example.ui.util.formatAccessTimestamp
 import com.example.ui.util.formatScheduleBadge
 import com.example.ui.util.isTaskOverdue
 
@@ -60,6 +66,7 @@ import com.example.ui.util.isTaskOverdue
 fun KanbanTaskCard(
     task: KanbanTask,
     onCardClick: () -> Unit,
+    onHistoryClick: () -> Unit,
     onMoveStatus: (TaskStatus) -> Unit,
     modifier: Modifier = Modifier,
     showStatusPill: Boolean = false
@@ -193,6 +200,20 @@ fun KanbanTaskCard(
                     Spacer(Modifier.weight(1f))
 
                     IconButton(
+                        onClick = onHistoryClick,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("history_task_${task.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = stringResource(R.string.action_view_history),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    IconButton(
                         onClick = onCardClick,
                         modifier = Modifier
                             .size(32.dp)
@@ -239,6 +260,121 @@ fun KanbanTaskCard(
                     )
                 }
 
+                // Checklist Progress Summary & Compact Preview (e.g., Check's (1/3) • 2 pendentes)
+                if (task.checklist.isNotEmpty()) {
+                    val totalChecks = task.checklistTotal()
+                    val doneChecks = task.checklistCompleted()
+                    val pendingChecks = task.checklistPending()
+                    val allChecksDone = pendingChecks == 0
+                    val progress = doneChecks.toFloat() / totalChecks.toFloat()
+                    val checkAccent = if (allChecksDone) kanbanColors.doneAccent else kanbanColors.startedAccent
+                    val checkContainer = if (allChecksDone) {
+                        kanbanColors.doneContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        color = checkContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, kanbanColors.cardBorder),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("task_checklist_summary_${task.id}")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Checklist,
+                                    contentDescription = null,
+                                    tint = checkAccent,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.checklist_card_summary, doneChecks, totalChecks),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.weight(1f))
+                                val pendingLabel = when {
+                                    allChecksDone -> stringResource(R.string.checklist_all_done)
+                                    pendingChecks == 1 -> stringResource(R.string.checklist_pending_singular)
+                                    else -> stringResource(R.string.checklist_pending_plural, pendingChecks)
+                                }
+                                Text(
+                                    text = pendingLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (allChecksDone) kanbanColors.doneAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                color = checkAccent,
+                                trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(100.dp))
+                            )
+
+                            val previewItems = task.checklist.take(3)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                previewItems.forEach { item ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (item.done) {
+                                                Icons.Rounded.CheckCircle
+                                            } else {
+                                                Icons.Rounded.RadioButtonUnchecked
+                                            },
+                                            contentDescription = null,
+                                            tint = if (item.done) kanbanColors.doneAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = item.title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (item.done) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (task.checklist.size > previewItems.size) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.checklist_more_items,
+                                            task.checklist.size - previewItems.size
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 19.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Scheduled Date & Time Row
                 if (scheduleText != null) {
                     Spacer(Modifier.height(10.dp))
@@ -271,6 +407,54 @@ fun KanbanTaskCard(
                                 color = if (overdue) kanbanColors.highPriority else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+
+                // Last User Who Accessed / Touched This Task
+                if (task.lastAccessedByName.isNotBlank()) {
+                    val accessTime = remember(task.lastAccessedAt) {
+                        formatAccessTimestamp(task.lastAccessedAt)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("task_last_access_${task.id}")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = task.lastAccessedByName.first().uppercaseChar().toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = if (accessTime != null) {
+                                stringResource(
+                                    R.string.task_last_access_with_time,
+                                    task.lastAccessedByName,
+                                    accessTime
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.task_last_access_only,
+                                    task.lastAccessedByName
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 

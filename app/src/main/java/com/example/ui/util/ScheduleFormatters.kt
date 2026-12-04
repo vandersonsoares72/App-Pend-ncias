@@ -73,6 +73,19 @@ fun formatTimeOnly(millis: Long): String {
     return SimpleDateFormat("HH:mm", ptBrLocale).format(Date(millis))
 }
 
+fun formatAccessTimestamp(timestamp: Timestamp?, nowMillis: Long = System.currentTimeMillis()): String? {
+    val date = timestamp?.toDate() ?: return null
+    val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val targetCal = Calendar.getInstance().apply { time = date }
+    val timePart = SimpleDateFormat("HH:mm", ptBrLocale).format(date)
+    return if (isSameDay(nowCal, targetCal)) {
+        timePart
+    } else {
+        val dayPart = SimpleDateFormat("dd MMM", ptBrLocale).format(date)
+        "$dayPart, $timePart"
+    }
+}
+
 fun combineUtcDateWithLocalTime(utcDateMillis: Long, hour: Int, minute: Int): Long {
     val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
         timeInMillis = utcDateMillis

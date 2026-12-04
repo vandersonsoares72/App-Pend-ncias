@@ -10,8 +10,23 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+             request.auth.token.email is string &&
+             request.auth.token.email_verified == true;
+    }
+
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string &&
+             code.size() == 8 &&
+             code.matches('^[A-Z0-9]{8}$');
     }
 
     function isOwner(userId) {
@@ -26,12 +41,49 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isValidKanbanTask(data, userId) {
+    function isGroupMember(groupId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/groups/$(groupId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidCheckItem(item) {
+      return item is map &&
+             item.keys().hasAll(['id', 'title', 'done']) &&
+             item.keys().hasOnly(['id', 'title', 'done']) &&
+             item.id is string &&
+             item.id.size() >= 1 &&
+             item.id.size() <= 64 &&
+             item.title is string &&
+             item.title.size() >= 1 &&
+             item.title.size() <= 120 &&
+             item.done is bool;
+    }
+
+    function isValidChecklist(data) {
+      return !('checklist' in data) || (
+        data.checklist is list &&
+        data.checklist.size() <= 30 &&
+        (data.checklist.size() == 0 || isValidCheckItem(data.checklist[0]))
+      );
+    }
+
+    function isValidTrashFields(data) {
+      return (!('deleted' in data) || data.deleted is bool) &&
+             (!('deletedAt' in data) || data.deletedAt == null || (data.deletedAt is timestamp && data.deletedAt <= request.time)) &&
+             (!('deletedByUid' in data) || (data.deletedByUid is string && data.deletedByUid.size() <= 128)) &&
+             (!('deletedByName' in data) || (data.deletedByName is string && data.deletedByName.size() >= 1 && data.deletedByName.size() <= 80));
+    }
+
+    function isValidPersonalTask(data, userId) {
       return data.userId is string &&
              data.userId == userId &&
              data.userId == request.auth.uid &&
              data.userId.size() >= 1 &&
              data.userId.size() <= 128 &&
+             (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80)) &&
              data.title is string &&
              data.title.size() >= 1 &&
              data.title.size() <= 120 &&
@@ -45,12 +97,183 @@ service cloud.firestore {
              data.category.size() >= 1 &&
              data.category.size() <= 40 &&
              (!('scheduledAt' in data) || data.scheduledAt == null || data.scheduledAt is timestamp) &&
+             isValidChecklist(data) &&
+             isValidTrashFields(data) &&
+             (!('lastAccessedByUid' in data) || (data.lastAccessedByUid is string && data.lastAccessedByUid == request.auth.uid && data.lastAccessedByUid.size() <= 128)) &&
+             (!('lastAccessedByName' in data) || (data.lastAccessedByName is string && data.lastAccessedByName.size() >= 1 && data.lastAccessedByName.size() <= 80)) &&
+             (!('lastAccessedAt' in data) || (data.lastAccessedAt is timestamp && data.lastAccessedAt <= request.time)) &&
              data.createdAt is timestamp &&
              data.createdAt <= request.time &&
              data.updatedAt is timestamp &&
              data.updatedAt <= request.time;
     }
 
+    function isValidGroup(data) {
+      return data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 60 &&
+             data.description is string &&
+             data.description.size() <= 200 &&
+             data.ownerId is string &&
+             isValidId(data.ownerId) &&
+             isValidInviteCode(data.inviteCode) &&
+             data.memberUids is list &&
+             data.memberUids.size() >= 1 &&
+             data.memberUids.size() <= 50 &&
+             data.memberUids[0] is string &&
+             data.ownerId in data.memberUids &&
+             data.memberDirectory is map &&
+             data.memberDirectory.size() >= 1 &&
+             data.memberDirectory.size() <= 50 &&
+             (!('lastJoinCode' in data) || isValidInviteCode(data.lastJoinCode)) &&
+             (!('lastMessageAt' in data) || data.lastMessageAt == null || (data.lastMessageAt is timestamp && data.lastMessageAt <= request.time)) &&
+             (!('lastMessageSenderUid' in data) || (data.lastMessageSenderUid is string && data.lastMessageSenderUid.size() <= 128)) &&
+             (!('lastMessageSenderName' in data) || (data.lastMessageSenderName is string && data.lastMessageSenderName.size() <= 80)) &&
+             (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 140)) &&
+             (!('lastMessageType' in data) || (data.lastMessageType is string && data.lastMessageType in ['', 'TEXT', 'VOICE'])) &&
+             (!('lastReadBy' in data) || (data.lastReadBy is map && data.lastReadBy.size() <= 50)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMemberEntry(entry) {
+      return entry is map &&
+             entry.keys().hasAll(['name', 'email']) &&
+             entry.keys().hasOnly(['name', 'email']) &&
+             entry.name is string &&
+             entry.name.size() >= 1 &&
+             entry.name.size() <= 80 &&
+             entry.email is string &&
+             entry.email.size() <= 120;
+    }
+
+    function isValidGroupTask(data, groupId) {
+      return data.groupId is string &&
+             data.groupId == groupId &&
+             data.userId is string &&
+             isValidId(data.userId) &&
+             data.createdByName is string &&
+             data.createdByName.size() >= 1 &&
+             data.createdByName.size() <= 80 &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             data.description is string &&
+             data.description.size() <= 500 &&
+             data.status is string &&
+             data.status in ['PENDENTE', 'INICIADO', 'CONCLUIDO'] &&
+             data.priority is string &&
+             data.priority in ['BAIXA', 'MEDIA', 'ALTA'] &&
+             data.category is string &&
+             data.category.size() >= 1 &&
+             data.category.size() <= 40 &&
+             (!('scheduledAt' in data) || data.scheduledAt == null || data.scheduledAt is timestamp) &&
+             isValidChecklist(data) &&
+             isValidTrashFields(data) &&
+             data.lastAccessedByUid is string &&
+             data.lastAccessedByUid == request.auth.uid &&
+             data.lastAccessedByUid.size() <= 128 &&
+             data.lastAccessedByName is string &&
+             data.lastAccessedByName.size() >= 1 &&
+             data.lastAccessedByName.size() <= 80 &&
+             data.lastAccessedAt is timestamp &&
+             data.lastAccessedAt <= request.time &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidInviteCodeDoc(data) {
+      return data.groupId is string &&
+             isValidId(data.groupId) &&
+             data.groupName is string &&
+             data.groupName.size() >= 1 &&
+             data.groupName.size() <= 60 &&
+             data.ownerId is string &&
+             data.ownerId == request.auth.uid &&
+             isValidId(data.ownerId) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidGroupInvite(data) {
+      return data.groupId is string &&
+             isValidId(data.groupId) &&
+             data.groupName is string &&
+             data.groupName.size() >= 1 &&
+             data.groupName.size() <= 60 &&
+             isValidInviteCode(data.inviteCode) &&
+             data.invitedEmail is string &&
+             data.invitedEmail.size() >= 3 &&
+             data.invitedEmail.size() <= 120 &&
+             data.invitedEmail == data.invitedEmail.lower() &&
+             data.invitedByUid is string &&
+             isValidId(data.invitedByUid) &&
+             data.invitedByName is string &&
+             data.invitedByName.size() >= 1 &&
+             data.invitedByName.size() <= 80 &&
+             data.status is string &&
+             data.status in ['PENDENTE', 'ACEITO', 'RECUSADO'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.action is string &&
+             data.action in ['CRIADA', 'ACESSADA', 'EDITADA', 'MOVIDA', 'CHECKLIST', 'EXCLUIDA', 'RESTAURADA'] &&
+             data.actorUid is string &&
+             data.actorUid == request.auth.uid &&
+             isValidId(data.actorUid) &&
+             data.actorName is string &&
+             data.actorName.size() >= 1 &&
+             data.actorName.size() <= 80 &&
+             data.details is string &&
+             data.details.size() <= 300 &&
+             (!('fromStatus' in data) || (data.fromStatus is string && data.fromStatus in ['PENDENTE', 'INICIADO', 'CONCLUIDO'])) &&
+             (!('toStatus' in data) || (data.toStatus is string && data.toStatus in ['PENDENTE', 'INICIADO', 'CONCLUIDO'])) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidGroupMessage(data) {
+      return data.type is string &&
+             data.type in ['TEXT', 'VOICE'] &&
+             data.senderUid is string &&
+             data.senderUid == request.auth.uid &&
+             isValidId(data.senderUid) &&
+             data.senderName is string &&
+             data.senderName.size() >= 1 &&
+             data.senderName.size() <= 80 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             (
+               (
+                 data.type == 'TEXT' &&
+                 data.text is string &&
+                 data.text.size() >= 1 &&
+                 data.text.size() <= 1000 &&
+                 !('audioBase64' in data) &&
+                 !('durationSec' in data)
+               ) ||
+               (
+                 data.type == 'VOICE' &&
+                 data.audioBase64 is string &&
+                 data.audioBase64.size() >= 16 &&
+                 data.audioBase64.size() <= 450000 &&
+                 data.durationSec is int &&
+                 data.durationSec >= 1 &&
+                 data.durationSec <= 65 &&
+                 (!('text' in data) || (data.text is string && data.text.size() <= 140))
+               )
+             );
+    }
+
+    // --- 1. Personal User Tasks ---
     match /users/{userId}/tasks/{taskId} {
       allow get: if isSignedIn() && isValidId(userId) && isValidId(taskId) && isOwner(userId);
       allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
@@ -59,38 +282,399 @@ service cloud.firestore {
                        isValidId(userId) &&
                        isValidId(taskId) &&
                        isOwner(userId) &&
+                       (!('deleted' in incoming()) || incoming().deleted == false) &&
                        incoming().keys().hasAll([
                          'userId', 'title', 'description', 'status',
                          'priority', 'category', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'userId', 'title', 'description', 'status',
-                         'priority', 'category', 'scheduledAt', 'createdAt', 'updatedAt'
+                         'userId', 'createdByName', 'title', 'description', 'status',
+                         'priority', 'category', 'scheduledAt', 'checklist', 'deleted',
+                         'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt',
+                         'createdAt', 'updatedAt'
                        ]) &&
-                       isValidKanbanTask(incoming(), userId);
+                       isValidPersonalTask(incoming(), userId);
 
       allow update: if isSignedIn() &&
                        isValidId(userId) &&
                        isValidId(taskId) &&
                        isOwner(userId) &&
-                       isValidKanbanTask(incoming(), userId) &&
+                       isValidPersonalTask(incoming(), userId) &&
                        incoming().keys().hasOnly([
-                         'userId', 'title', 'description', 'status',
-                         'priority', 'category', 'scheduledAt', 'createdAt', 'updatedAt'
+                         'userId', 'createdByName', 'title', 'description', 'status',
+                         'priority', 'category', 'scheduledAt', 'checklist',
+                         'deleted', 'deletedAt', 'deletedByUid', 'deletedByName',
+                         'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt',
+                         'createdAt', 'updatedAt'
                        ]) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        (
-                         // Action 1: Quick Kanban status column transition
-                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
-                         // Action 2: Full task details / schedule edit
+                         // Action 1: Record task access
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt'
+                         ]) ||
+                         // Action 2: Quick Kanban status column transition
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt', 'updatedAt'
+                         ]) ||
+                         // Action 3: Full task details / schedule / checklist edit
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'title', 'description', 'status', 'priority',
-                           'category', 'scheduledAt', 'updatedAt'
-                         ])
+                           'category', 'scheduledAt', 'checklist',
+                           'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt',
+                           'updatedAt'
+                         ]) ||
+                         // Action 4: Quick checklist toggle / update
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'checklist', 'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt', 'updatedAt'
+                         ]) ||
+                         // Action 5: Soft-delete to trash
+                         (
+                           incoming().deleted == true &&
+                           incoming().deletedByUid == request.auth.uid &&
+                           incoming().deletedAt is timestamp &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'deleted', 'deletedAt', 'deletedByUid', 'deletedByName',
+                             'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 6: Restore from trash
+                         (
+                           incoming().deleted == false &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'deleted', 'deletedAt', 'deletedByUid', 'deletedByName',
+                             'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt', 'updatedAt'
+                           ])
+                         )
                        );
 
       allow delete: if isSignedIn() && isValidId(userId) && isValidId(taskId) && isOwner(userId);
+
+      // Append-only action history for personal tasks
+      match /history/{entryId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(taskId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isValidId(taskId) && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(taskId) &&
+                         isValidId(entryId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['action', 'actorUid', 'actorName', 'details', 'createdAt']) &&
+                         incoming().keys().hasOnly([
+                           'action', 'actorUid', 'actorName', 'details',
+                           'fromStatus', 'toStatus', 'createdAt'
+                         ]) &&
+                         isValidHistoryEntry(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/tasks/$(taskId));
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 2. Collaborative Team Groups ---
+    match /groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && (request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().memberDirectory.keys().hasOnly([request.auth.uid]) &&
+                       isValidMemberEntry(incoming().memberDirectory[request.auth.uid]) &&
+                       incoming().keys().hasAll([
+                         'name', 'description', 'ownerId', 'inviteCode',
+                         'memberUids', 'memberDirectory', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'name', 'description', 'ownerId', 'inviteCode',
+                         'memberUids', 'memberDirectory', 'lastJoinCode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidGroup(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       isValidGroup(incoming()) &&
+                       incoming().keys().hasOnly([
+                         'name', 'description', 'ownerId', 'inviteCode',
+                         'memberUids', 'memberDirectory', 'lastJoinCode',
+                         'lastMessageAt', 'lastMessageSenderUid', 'lastMessageSenderName',
+                         'lastMessagePreview', 'lastMessageType', 'lastReadBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Owner updates group name or description
+                         (
+                           request.auth.uid == existing().ownerId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'description', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Invited user joins using the exact secret inviteCode
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           incoming().lastJoinCode == existing().inviteCode &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberDirectory.diff(existing().memberDirectory).affectedKeys().hasOnly([request.auth.uid]) &&
+                           isValidMemberEntry(incoming().memberDirectory[request.auth.uid]) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids', 'memberDirectory', 'lastJoinCode', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 3: Non-owner member leaves the group
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           request.auth.uid != existing().ownerId &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           incoming().memberDirectory.diff(existing().memberDirectory).affectedKeys().hasOnly([request.auth.uid]) &&
+                           !(request.auth.uid in incoming().memberDirectory) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids', 'memberDirectory', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 4: Owner removes another member
+                         (
+                           request.auth.uid == existing().ownerId &&
+                           existing().ownerId in incoming().memberUids &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           incoming().memberDirectory.size() == incoming().memberUids.size() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids', 'memberDirectory', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 5: Member sends a text/voice message and updates chat metadata
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().lastMessageSenderUid == request.auth.uid &&
+                           incoming().lastMessageAt is timestamp &&
+                           incoming().lastReadBy is map &&
+                           incoming().lastReadBy.diff(existing().get('lastReadBy', {})).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().lastReadBy[request.auth.uid] is timestamp &&
+                           incoming().lastReadBy[request.auth.uid] <= request.time &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'lastMessageAt', 'lastMessageSenderUid', 'lastMessageSenderName',
+                             'lastMessagePreview', 'lastMessageType', 'lastReadBy', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 6: Member marks group chat as read (updates only their own UID entry)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().lastReadBy is map &&
+                           incoming().lastReadBy.diff(existing().get('lastReadBy', {})).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().lastReadBy[request.auth.uid] is timestamp &&
+                           incoming().lastReadBy[request.auth.uid] <= request.time &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastReadBy'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(groupId) && request.auth.uid == existing().ownerId;
+
+      // --- 3. Collaborative Group Tasks (Parent Gate enforced) ---
+      match /tasks/{taskId} {
+        allow get: if isSignedIn() && isValidId(groupId) && isValidId(taskId) && isGroupMember(groupId);
+        allow list: if isSignedIn() && isValidId(groupId) && isGroupMember(groupId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(taskId) &&
+                         incoming().userId == request.auth.uid &&
+                         (!('deleted' in incoming()) || incoming().deleted == false) &&
+                         incoming().keys().hasAll([
+                           'groupId', 'userId', 'createdByName', 'title', 'description',
+                           'status', 'priority', 'category',
+                           'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'groupId', 'userId', 'createdByName', 'title', 'description',
+                           'status', 'priority', 'category', 'scheduledAt', 'checklist', 'deleted',
+                           'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidGroupTask(incoming(), groupId) &&
+                         isGroupMember(groupId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(taskId) &&
+                         isValidGroupTask(incoming(), groupId) &&
+                         incoming().keys().hasOnly([
+                           'groupId', 'userId', 'createdByName', 'title', 'description',
+                           'status', 'priority', 'category', 'scheduledAt', 'checklist',
+                           'deleted', 'deletedAt', 'deletedByUid', 'deletedByName',
+                           'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().groupId == existing().groupId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdByName == existing().createdByName &&
+                         incoming().createdAt == existing().createdAt &&
+                         isGroupMember(groupId) &&
+                         (
+                           // Action 1: Record last user who opened/accessed the task
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt'
+                           ]) ||
+                           // Action 2: Quick Kanban stage progression
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt', 'updatedAt'
+                           ]) ||
+                           // Action 3: Full collaborative task edit
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'description', 'status', 'priority',
+                             'category', 'scheduledAt', 'checklist',
+                             'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt',
+                             'updatedAt'
+                           ]) ||
+                           // Action 4: Quick checklist toggle / update
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'checklist', 'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt', 'updatedAt'
+                           ]) ||
+                           // Action 5: Soft-delete to group trash
+                           (
+                             incoming().deleted == true &&
+                             incoming().deletedByUid == request.auth.uid &&
+                             incoming().deletedAt is timestamp &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'deleted', 'deletedAt', 'deletedByUid', 'deletedByName',
+                               'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 6: Restore from group trash
+                           (
+                             incoming().deleted == false &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'deleted', 'deletedAt', 'deletedByUid', 'deletedByName',
+                               'lastAccessedByUid', 'lastAccessedByName', 'lastAccessedAt', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(groupId) && isValidId(taskId) && isGroupMember(groupId);
+
+        // Append-only action history for collaborative group tasks
+        match /history/{entryId} {
+          allow get: if isSignedIn() && isValidId(groupId) && isValidId(taskId) && isValidId(entryId) && isGroupMember(groupId);
+          allow list: if isSignedIn() && isValidId(groupId) && isValidId(taskId) && isGroupMember(groupId);
+
+          allow create: if isSignedIn() &&
+                           isValidId(groupId) &&
+                           isValidId(taskId) &&
+                           isValidId(entryId) &&
+                           incoming().keys().hasAll(['action', 'actorUid', 'actorName', 'details', 'createdAt']) &&
+                           incoming().keys().hasOnly([
+                             'action', 'actorUid', 'actorName', 'details',
+                             'fromStatus', 'toStatus', 'createdAt'
+                           ]) &&
+                           isValidHistoryEntry(incoming()) &&
+                           isGroupMember(groupId) &&
+                           existsAfter(/databases/$(database)/documents/groups/$(groupId)/tasks/$(taskId));
+
+          allow update, delete: if false;
+        }
+      }
+
+      // --- 3b. Group Communication Channel (Text & Voice Messages) ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(groupId) && isValidId(messageId) && isGroupMember(groupId);
+        allow list: if isSignedIn() && isValidId(groupId) && isGroupMember(groupId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['type', 'senderUid', 'senderName', 'createdAt']) &&
+                         incoming().keys().hasOnly([
+                           'type', 'senderUid', 'senderName', 'text',
+                           'audioBase64', 'durationSec', 'createdAt'
+                         ]) &&
+                         isValidGroupMessage(incoming()) &&
+                         isGroupMember(groupId);
+
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(messageId) &&
+                         isGroupMember(groupId) &&
+                         existing().senderUid == request.auth.uid;
+      }
+    }
+
+    // --- 4. Secret Invite Code Lookup (get-only, non-enumerable, zero PII) ---
+    match /invite_codes/{code} {
+      allow get: if isSignedIn() && isValidInviteCode(code);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidInviteCode(code) &&
+                       incoming().keys().hasAll(['groupId', 'groupName', 'ownerId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['groupId', 'groupName', 'ownerId', 'createdAt']) &&
+                       isValidInviteCodeDoc(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/groups/$(incoming().groupId));
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidInviteCode(code) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- 5. Direct Email Group Invitations ---
+    match /group_invites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) && (
+        existing().invitedByUid == request.auth.uid ||
+        (hasVerifiedEmail() && existing().invitedEmail == request.auth.token.email.lower())
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.invitedByUid == request.auth.uid ||
+        (hasVerifiedEmail() && resource.data.invitedEmail == request.auth.token.email.lower())
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       incoming().invitedByUid == request.auth.uid &&
+                       incoming().status == 'PENDENTE' &&
+                       incoming().keys().hasAll([
+                         'groupId', 'groupName', 'inviteCode', 'invitedEmail',
+                         'invitedByUid', 'invitedByName', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'groupId', 'groupName', 'inviteCode', 'invitedEmail',
+                         'invitedByUid', 'invitedByName', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidGroupInvite(incoming()) &&
+                       isGroupMember(incoming().groupId) &&
+                       get(/databases/$(database)/documents/groups/$(incoming().groupId)).data.inviteCode == incoming().inviteCode;
+
+      allow update: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       isValidGroupInvite(incoming()) &&
+                       existing().status == 'PENDENTE' &&
+                       hasVerifiedEmail() &&
+                       existing().invitedEmail == request.auth.token.email.lower() &&
+                       incoming().groupId == existing().groupId &&
+                       incoming().groupName == existing().groupName &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().invitedEmail == existing().invitedEmail &&
+                       incoming().invitedByUid == existing().invitedByUid &&
+                       incoming().invitedByName == existing().invitedByName &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().status in ['ACEITO', 'RECUSADO'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(inviteId) && (
+        existing().invitedByUid == request.auth.uid ||
+        (hasVerifiedEmail() && existing().invitedEmail == request.auth.token.email.lower())
+      );
     }
   }
 }

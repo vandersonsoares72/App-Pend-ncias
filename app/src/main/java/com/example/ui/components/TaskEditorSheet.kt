@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,27 +17,37 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -55,18 +66,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.TaskCheckItem
 import com.example.data.TaskDraft
+import com.example.data.TaskHistoryEntry
 import com.example.data.TaskPriority
 import com.example.data.TaskStatus
+import com.example.ui.UiState
 import com.example.ui.theme.LocalKanbanColors
 import com.example.ui.theme.PriorityLow
 import com.example.ui.theme.PriorityMedium
 import com.example.ui.util.combineUtcDateWithLocalTime
+import com.example.ui.util.formatAccessTimestamp
 import com.example.ui.util.formatDateOnly
 import com.example.ui.util.formatTimeOnly
 import com.example.ui.util.quickScheduleMillis
@@ -79,19 +100,28 @@ fun TaskEditorSheet(
     isSaving: Boolean,
     onDismiss: () -> Unit,
     onSave: (TaskDraft) -> Unit,
-    onDelete: ((String) -> Unit)? = null
+    onDelete: ((String) -> Unit)? = null,
+    onChecklistLiveUpdate: ((String, List<TaskCheckItem>, String) -> Unit)? = null,
+    historyState: UiState<List<TaskHistoryEntry>> = UiState.Success(emptyList()),
+    initialShowHistory: Boolean = false
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val kanbanColors = LocalKanbanColors.current
     val isEditing = !initialDraft.id.isNullOrBlank()
 
+    var showHistoryTab by remember(initialDraft.id, initialShowHistory) {
+        mutableStateOf(isEditing && initialShowHistory)
+    }
     var title by remember(initialDraft) { mutableStateOf(initialDraft.title) }
     var description by remember(initialDraft) { mutableStateOf(initialDraft.description) }
     var status by remember(initialDraft) { mutableStateOf(initialDraft.status) }
     var priority by remember(initialDraft) { mutableStateOf(initialDraft.priority) }
     var category by remember(initialDraft) { mutableStateOf(initialDraft.category) }
     var scheduledAtMillis by remember(initialDraft) { mutableStateOf(initialDraft.scheduledAtMillis) }
+    var checklist by remember(initialDraft) { mutableStateOf(initialDraft.checklist) }
+    var newCheckTitle by remember(initialDraft.id) { mutableStateOf("") }
     var showTitleError by remember { mutableStateOf(false) }
+    var showPendingChecksWarning by remember(initialDraft.id) { mutableStateOf(false) }
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -161,8 +191,163 @@ fun TaskEditorSheet(
                 }
             }
 
-            // Title Input
-            OutlinedTextField(
+            // Segmented Switcher (Detalhes | Histórico) for existing tasks
+            if (isEditing) {
+                val historyCount = (historyState as? UiState.Success)?.data?.size ?: 0
+                Surface(
+                    color = kanbanColors.columnSurface,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, kanbanColors.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val detailsSelected = !showHistoryTab
+                        Surface(
+                            color = if (detailsSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = if (detailsSelected) 1.dp else 0.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { showHistoryTab = false }
+                                .testTag("sheet_tab_details")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = if (detailsSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.sheet_tab_details),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (detailsSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (detailsSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        val historySelected = showHistoryTab
+                        Surface(
+                            color = if (historySelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = if (historySelected) 1.dp else 0.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { showHistoryTab = true }
+                                .testTag("sheet_tab_history")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.History,
+                                    contentDescription = null,
+                                    tint = if (historySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.sheet_tab_history),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (historySelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (historySelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (historyCount > 0) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Surface(
+                                        color = if (historySelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = historyCount.toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (historySelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Attribution Metadata Banner (creator + last accessed user)
+            if (isEditing && (initialDraft.lastAccessedByName.isNotBlank() || initialDraft.createdByName.isNotBlank())) {
+                val accessTime = remember(initialDraft.lastAccessedAt) {
+                    formatAccessTimestamp(initialDraft.lastAccessedAt)
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, kanbanColors.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (initialDraft.lastAccessedByName.isNotBlank()) {
+                                Text(
+                                    text = if (accessTime != null) {
+                                        stringResource(
+                                            R.string.task_last_access_with_time,
+                                            initialDraft.lastAccessedByName,
+                                            accessTime
+                                        )
+                                    } else {
+                                        stringResource(
+                                            R.string.task_last_access_only,
+                                            initialDraft.lastAccessedByName
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (initialDraft.createdByName.isNotBlank()) {
+                                Text(
+                                    text = stringResource(R.string.task_created_by, initialDraft.createdByName),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isEditing && showHistoryTab) {
+                TaskHistoryTimeline(
+                    historyState = historyState,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                // Title Input
+                OutlinedTextField(
                 value = title,
                 onValueChange = {
                     if (it.length <= 120) {
@@ -204,6 +389,249 @@ fun TaskEditorSheet(
                     .testTag("task_description_input")
             )
 
+            // Check's (Subtasks) Interactive Section
+            val addCheckItemAction: () -> Unit = {
+                val trimmedCheck = newCheckTitle.trim().take(120)
+                if (trimmedCheck.isNotEmpty() && checklist.size < 30) {
+                    val newItem = TaskCheckItem(
+                        id = "chk_${System.currentTimeMillis()}_${checklist.size}",
+                        title = trimmedCheck,
+                        done = false
+                    )
+                    val updated = checklist + newItem
+                    checklist = updated
+                    newCheckTitle = ""
+                    if (isEditing && !initialDraft.id.isNullOrBlank() && onChecklistLiveUpdate != null) {
+                        val done = updated.count { it.done }
+                        onChecklistLiveUpdate(
+                            initialDraft.id,
+                            updated,
+                            "Adicionou check: \"$trimmedCheck\" ($done/${updated.size})"
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, kanbanColors.cardBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("task_checklist_section")
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val totalChecks = checklist.size
+                    val doneChecks = checklist.count { it.done }
+                    val pendingChecks = totalChecks - doneChecks
+                    val allDone = totalChecks > 0 && pendingChecks == 0
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Checklist,
+                            contentDescription = null,
+                            tint = if (allDone) kanbanColors.doneAccent else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.checklist_section_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (totalChecks > 0) {
+                            Surface(
+                                color = if (allDone) kanbanColors.doneContainer else kanbanColors.startedContainer,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "($doneChecks/$totalChecks)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (allDone) kanbanColors.onDoneContainer else kanbanColors.onStartedContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = when {
+                                    allDone -> stringResource(R.string.checklist_all_done)
+                                    pendingChecks == 1 -> stringResource(R.string.checklist_pending_singular)
+                                    else -> stringResource(R.string.checklist_pending_plural, pendingChecks)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (allDone) kanbanColors.doneAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (totalChecks > 0) {
+                        LinearProgressIndicator(
+                            progress = { doneChecks.toFloat() / totalChecks.toFloat() },
+                            color = if (allDone) kanbanColors.doneAccent else kanbanColors.startedAccent,
+                            trackColor = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(100.dp))
+                        )
+                    }
+
+                    if (checklist.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.checklist_empty_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            checklist.forEach { item ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, kanbanColors.cardBorder),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            val toggled = checklist.map {
+                                                if (it.id == item.id) it.copy(done = !it.done) else it
+                                            }
+                                            checklist = toggled
+                                            if (isEditing && !initialDraft.id.isNullOrBlank() && onChecklistLiveUpdate != null) {
+                                                val nowDone = !item.done
+                                                val done = toggled.count { it.done }
+                                                val verb = if (nowDone) "Concluiu" else "Reabriu"
+                                                onChecklistLiveUpdate(
+                                                    initialDraft.id,
+                                                    toggled,
+                                                    "$verb check: \"${item.title}\" ($done/${toggled.size})"
+                                                )
+                                            }
+                                        }
+                                        .testTag("check_item_row_${item.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = item.done,
+                                            onCheckedChange = { checked ->
+                                                val toggled = checklist.map {
+                                                    if (it.id == item.id) it.copy(done = checked) else it
+                                                }
+                                                checklist = toggled
+                                                if (isEditing && !initialDraft.id.isNullOrBlank() && onChecklistLiveUpdate != null) {
+                                                    val done = toggled.count { it.done }
+                                                    val verb = if (checked) "Concluiu" else "Reabriu"
+                                                    onChecklistLiveUpdate(
+                                                        initialDraft.id,
+                                                        toggled,
+                                                        "$verb check: \"${item.title}\" ($done/${toggled.size})"
+                                                    )
+                                                }
+                                            },
+                                            colors = CheckboxDefaults.colors(
+                                                checkedColor = kanbanColors.doneAccent
+                                            ),
+                                            modifier = Modifier.testTag("check_item_box_${item.id}")
+                                        )
+                                        Text(
+                                            text = item.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = if (item.done) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        IconButton(
+                                            onClick = {
+                                                val updated = checklist.filterNot { it.id == item.id }
+                                                checklist = updated
+                                                if (isEditing && !initialDraft.id.isNullOrBlank() && onChecklistLiveUpdate != null) {
+                                                    val done = updated.count { it.done }
+                                                    onChecklistLiveUpdate(
+                                                        initialDraft.id,
+                                                        updated,
+                                                        "Removeu check: \"${item.title}\" ($done/${updated.size})"
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.testTag("remove_check_item_${item.id}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = stringResource(R.string.checklist_remove_desc),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (checklist.size >= 30) {
+                        Text(
+                            text = stringResource(R.string.checklist_limit_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = newCheckTitle,
+                                onValueChange = { if (it.length <= 120) newCheckTitle = it },
+                                placeholder = { Text(stringResource(R.string.checklist_add_placeholder)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Sentences,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { addCheckItemAction() }
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("new_check_item_input")
+                            )
+                            FilledTonalIconButton(
+                                onClick = addCheckItemAction,
+                                enabled = newCheckTitle.trim().isNotEmpty(),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("add_check_item_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.checklist_add_desc)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Kanban Status Selector
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -220,6 +648,7 @@ fun TaskEditorSheet(
                         Triple(TaskStatus.INICIADO, stringResource(R.string.status_started), Icons.Rounded.PlayCircle),
                         Triple(TaskStatus.CONCLUIDO, stringResource(R.string.status_done), Icons.Rounded.CheckCircle)
                     )
+                    val pendingCheckCount = checklist.count { !it.done }
                     stages.forEach { (stage, label, icon) ->
                         val selected = status == stage
                         val (container, content, accent) = when (stage) {
@@ -229,7 +658,14 @@ fun TaskEditorSheet(
                         }
                         FilterChip(
                             selected = selected,
-                            onClick = { status = stage },
+                            onClick = {
+                                if (stage == TaskStatus.CONCLUIDO && pendingCheckCount > 0) {
+                                    showPendingChecksWarning = true
+                                } else {
+                                    status = stage
+                                    showPendingChecksWarning = false
+                                }
+                            },
                             label = {
                                 Text(
                                     text = label,
@@ -253,6 +689,38 @@ fun TaskEditorSheet(
                                 .weight(1f)
                                 .testTag("status_chip_${stage.wireValue.lowercase()}")
                         )
+                    }
+                }
+                val openChecksNow = checklist.count { !it.done }
+                if (showPendingChecksWarning && openChecksNow > 0) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pending_checks_warning_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (openChecksNow == 1) {
+                                    stringResource(R.string.error_complete_pending_checks_singular)
+                                } else {
+                                    stringResource(R.string.error_complete_pending_checks_plural, openChecksNow)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
                     }
                 }
             }
@@ -446,6 +914,10 @@ fun TaskEditorSheet(
                         showTitleError = true
                         return@Button
                     }
+                    if (status == TaskStatus.CONCLUIDO && checklist.any { !it.done }) {
+                        showPendingChecksWarning = true
+                        return@Button
+                    }
                     onSave(
                         TaskDraft(
                             id = initialDraft.id,
@@ -454,7 +926,8 @@ fun TaskEditorSheet(
                             status = status,
                             priority = priority,
                             category = category,
-                            scheduledAtMillis = scheduledAtMillis
+                            scheduledAtMillis = scheduledAtMillis,
+                            checklist = checklist
                         )
                     )
                 },
@@ -483,6 +956,7 @@ fun TaskEditorSheet(
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
+            }
             }
         }
     }
@@ -577,7 +1051,7 @@ fun TaskEditorSheet(
                     modifier = Modifier.testTag("confirm_delete_button")
                 ) {
                     Text(
-                        text = stringResource(R.string.action_delete),
+                        text = stringResource(R.string.action_move_to_trash),
                         color = MaterialTheme.colorScheme.error
                     )
                 }

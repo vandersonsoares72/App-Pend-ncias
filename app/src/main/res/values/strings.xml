@@ -2,8 +2,8 @@
     <string name="app_name">Fluxo Kanban</string>
 
     <!-- Autenticação -->
-    <string name="auth_tagline">Organize seu fluxo com clareza</string>
-    <string name="auth_subtitle">Agende tarefas e acompanhe cada etapa entre Pendente, Iniciado e Concluído, sincronizado na nuvem.</string>
+    <string name="auth_tagline">Organize seu fluxo em equipe</string>
+    <string name="auth_subtitle">Crie grupos de trabalho, convide pessoas e controle tarefas entre Pendente, Iniciado e Concluído em tempo real.</string>
     <string name="auth_sign_in_google">Entrar com o Google</string>
     <string name="auth_signing_in">Conectando…</string>
     <string name="auth_pillar_pending">Pendente</string>
@@ -17,13 +17,116 @@
     <!-- Navegação e Cabeçalho -->
     <string name="nav_board">Quadro</string>
     <string name="nav_schedule">Agenda</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_team">Equipe</string>
     <string name="header_progress_label">%1$d de %2$d concluídas</string>
     <string name="header_search_desc">Buscar tarefas</string>
     <string name="header_close_search_desc">Fechar busca</string>
-    <string name="header_search_placeholder">Buscar por título, nota ou categoria…</string>
+    <string name="header_search_placeholder">Buscar por título, nota, categoria ou membro…</string>
     <string name="header_layout_compact_desc">Alternar entre visão focada e visão geral das colunas</string>
     <string name="header_account_desc">Conta e sair</string>
     <string name="fab_new_task">Nova tarefa</string>
+
+    <!-- Espaços e Equipes -->
+    <string name="workspace_personal">Meu Quadro</string>
+    <string name="workspace_personal_subtitle">Suas tarefas pessoais</string>
+    <string name="workspace_switch_desc">Trocar de grupo ou quadro</string>
+    <string name="workspace_members_count">%1$d membros</string>
+    <string name="workspace_member_singular">1 membro</string>
+
+    <string name="team_title">Equipes e Convites</string>
+    <string name="team_create_group">Criar grupo</string>
+    <string name="team_join_code">Entrar com código</string>
+    <string name="team_workspaces_section">Seus quadros</string>
+    <string name="team_pending_invites_section">Convites recebidos</string>
+    <string name="team_active_group_section">Grupo selecionado</string>
+    <string name="team_invite_code_label">Código de convite</string>
+    <string name="team_copy_code">Copiar</string>
+    <string name="team_code_copied">Código copiado</string>
+    <string name="team_share_invite">Enviar convite</string>
+    <string name="team_share_chooser_title">Enviar convite do grupo</string>
+    <string name="team_share_message">Olá! Convidei você para trabalhar no grupo \"%1$s\" no app Fluxo Kanban.\n\nAbra o app, toque em Equipe > Entrar com código e digite: %2$s</string>
+    <string name="team_invite_by_email_title">Convidar por e-mail Google</string>
+    <string name="team_invite_email_placeholder">colega@gmail.com</string>
+    <string name="team_invite_send_btn">Convidar</string>
+    <string name="team_sent_invites_title">Convites pendentes enviados</string>
+    <string name="team_members_title">Participantes do grupo</string>
+    <string name="team_owner_badge">Criador</string>
+    <string name="team_invited_by">Convidado por %1$s</string>
+    <string name="team_accept_invite">Aceitar</string>
+    <string name="team_decline_invite">Recusar</string>
+    <string name="team_cancel_invite_desc">Cancelar convite</string>
+    <string name="team_remove_member_desc">Remover participante</string>
+    <string name="team_leave_group">Sair do grupo</string>
+    <string name="team_delete_group">Excluir grupo</string>
+    <string name="team_confirm_leave_title">Sair do grupo?</string>
+    <string name="team_confirm_leave_body">Você perderá acesso às tarefas deste grupo até ser convidado novamente.</string>
+    <string name="team_confirm_delete_title">Excluir grupo?</string>
+    <string name="team_confirm_delete_body">O grupo \"%1$s\" será encerrado para todos os participantes.</string>
+    <string name="team_empty_hint">Crie um grupo de trabalho ou use um código de convite para colaborar no mesmo quadro Kanban.</string>
+    <string name="team_active_badge">Ativo</string>
+
+    <!-- Diálogos de Grupo -->
+    <string name="dialog_create_group_title">Novo grupo de trabalho</string>
+    <string name="dialog_group_name_label">Nome do grupo</string>
+    <string name="dialog_group_name_placeholder">Ex.: Equipe de Projetos</string>
+    <string name="dialog_group_desc_label">Descrição (opcional)</string>
+    <string name="dialog_group_desc_placeholder">Objetivo ou departamento do grupo</string>
+    <string name="dialog_create_confirm">Criar</string>
+
+    <string name="dialog_join_title">Entrar em um grupo</string>
+    <string name="dialog_join_subtitle">Digite o código de 8 caracteres compartilhado por um membro do grupo.</string>
+    <string name="dialog_join_code_label">Código do grupo</string>
+    <string name="dialog_join_code_placeholder">Ex.: FK7X9M2P</string>
+    <string name="dialog_join_confirm">Entrar</string>
+
+    <!-- Atribuição e Histórico da Tarefa -->
+    <string name="task_last_access_with_time">Último acesso: %1$s • %2$s</string>
+    <string name="task_last_access_only">Último acesso: %1$s</string>
+    <string name="task_created_by">Lançada por %1$s</string>
+    <string name="action_view_history">Ver histórico da tarefa</string>
+    <string name="sheet_tab_details">Detalhes</string>
+    <string name="sheet_tab_history">Histórico</string>
+    <string name="history_action_created">Criada</string>
+    <string name="history_action_accessed">Acessada</string>
+    <string name="history_action_edited">Editada</string>
+    <string name="history_action_moved">Movida</string>
+    <string name="history_action_checklist">Check\'s</string>
+    <string name="history_action_deleted">Lixeira</string>
+    <string name="history_action_restored">Restaurada</string>
+    <string name="history_empty_title">Sem registros no histórico</string>
+    <string name="history_empty_body">Cada acesso, edição, check ou avanço de etapa desta tarefa será registrado aqui automaticamente.</string>
+    <string name="history_error_load">Não foi possível carregar o histórico desta tarefa.</string>
+
+    <!-- Check's e Subtarefas -->
+    <string name="checklist_section_title">Check\'s (Subtarefas)</string>
+    <string name="checklist_add_placeholder">Adicionar subtarefa…</string>
+    <string name="checklist_add_desc">Adicionar check</string>
+    <string name="checklist_remove_desc">Remover check</string>
+    <string name="checklist_empty_hint">Adicione sub-etapas para acompanhar a execução desta tarefa.</string>
+    <string name="checklist_limit_hint">Limite de 30 check\'s por tarefa atingido.</string>
+    <string name="checklist_card_summary">Check\'s (%1$d/%2$d)</string>
+    <string name="checklist_pending_singular">1 pendente</string>
+    <string name="checklist_pending_plural">%1$d pendentes</string>
+    <string name="checklist_all_done">Tudo concluído</string>
+    <string name="checklist_more_items">+%1$d subtarefas</string>
+    <string name="error_complete_pending_checks_singular">Finalize a subtarefa em aberto (1 check pendente) antes de concluir esta tarefa.</string>
+    <string name="error_complete_pending_checks_plural">Finalize todas as subtarefas em aberto (%1$d check\'s pendentes) antes de concluir esta tarefa.</string>
+
+    <!-- Lixeira -->
+    <string name="trash_title">Lixeira</string>
+    <string name="trash_open_desc">Abrir lixeira de tarefas excluídas</string>
+    <string name="trash_empty_title">Lixeira vazia</string>
+    <string name="trash_empty_body">Tarefas excluídas ficam guardadas aqui e podem ser restauradas para o quadro quando você precisar.</string>
+    <string name="trash_restore">Restaurar</string>
+    <string name="trash_delete_forever">Excluir de vez</string>
+    <string name="trash_empty_all">Esvaziar</string>
+    <string name="trash_deleted_by_with_time">Excluída por %1$s • %2$s</string>
+    <string name="trash_deleted_by_only">Excluída por %1$s</string>
+    <string name="trash_confirm_permanent_title">Excluir permanentemente?</string>
+    <string name="trash_confirm_permanent_body">Esta tarefa será removida definitivamente e não poderá mais ser restaurada.</string>
+    <string name="trash_confirm_empty_title">Esvaziar lixeira?</string>
+    <string name="trash_confirm_empty_body">Todas as %1$d tarefas da lixeira serão excluídas permanentemente.</string>
 
     <!-- Status Kanban -->
     <string name="status_pending">Pendente</string>
@@ -96,8 +199,9 @@
     <string name="schedule_quick_today">Hoje</string>
     <string name="schedule_quick_tomorrow">Amanhã</string>
     <string name="schedule_quick_next_week">+7 dias</string>
-    <string name="confirm_delete_title">Excluir tarefa?</string>
-    <string name="confirm_delete_body">Esta tarefa será removida permanentemente do seu quadro Kanban.</string>
+    <string name="confirm_delete_title">Mover para a lixeira?</string>
+    <string name="confirm_delete_body">Esta tarefa sairá do quadro Kanban e ficará na Lixeira, podendo ser restaurada depois.</string>
+    <string name="action_move_to_trash">Mover para lixeira</string>
 
     <!-- Conta -->
     <string name="account_dialog_title">Sua conta</string>
@@ -108,10 +212,58 @@
     <!-- Mensagens de feedback -->
     <string name="msg_task_created">Tarefa lançada no quadro</string>
     <string name="msg_task_updated">Tarefa atualizada</string>
-    <string name="msg_task_deleted">Tarefa excluída</string>
+    <string name="msg_task_moved_to_trash">Tarefa movida para a lixeira</string>
+    <string name="msg_task_restored">Tarefa restaurada para o quadro</string>
+    <string name="msg_task_deleted_forever">Tarefa excluída permanentemente</string>
+    <string name="msg_trash_emptied">Lixeira esvaziada</string>
     <string name="msg_moved_pending">Movida para Pendente</string>
     <string name="msg_moved_started">Movida para Iniciado</string>
     <string name="msg_moved_done">Tarefa concluída</string>
-    <string name="error_load_tasks">Erro ao carregar suas tarefas.</string>
-    <string name="error_save_task">Não foi possível salvar a tarefa. Tente novamente.</string>
+    <string name="msg_group_created">Grupo criado e ativado</string>
+    <string name="msg_group_joined">Você entrou no grupo</string>
+    <string name="msg_group_left">Você saiu do grupo</string>
+    <string name="msg_group_deleted">Grupo excluído</string>
+    <string name="msg_member_removed">Participante removido</string>
+    <string name="msg_invite_sent">Convite enviado com sucesso</string>
+    <string name="msg_invite_accepted">Convite aceito! Bem-vindo ao grupo</string>
+    <string name="msg_invite_declined">Convite recusado</string>
+    <string name="msg_invite_cancelled">Convite cancelado</string>
+    <string name="msg_voice_sent">Mensagem de voz enviada</string>
+    <string name="msg_message_deleted">Mensagem excluída</string>
+    <string name="msg_mic_permission_denied">Permissão de microfone necessária para gravar mensagens de voz.</string>
+    <string name="error_load_tasks">Erro ao carregar as tarefas.</string>
+    <string name="error_save_task">Não foi possível salvar a alteração. Tente novamente.</string>
+
+    <!-- Canal de Comunicação (Chat e Voz) -->
+    <string name="chat_title">Chat da Equipe</string>
+    <string name="chat_no_groups_title">Nenhum grupo para conversar</string>
+    <string name="chat_no_groups_body">Crie um grupo ou entre com um código na aba Equipe para trocar mensagens de texto e voz com seu time.</string>
+    <string name="chat_go_to_team">Ir para Equipe</string>
+    <string name="chat_empty_title">Comece a conversa do grupo</string>
+    <string name="chat_empty_body">Envie uma mensagem de texto ou grave um áudio rápido para alinhar as tarefas com os membros.</string>
+    <string name="chat_error_load">Não foi possível carregar as mensagens deste grupo.</string>
+    <string name="chat_input_placeholder">Escreva uma mensagem…</string>
+    <string name="chat_send_desc">Enviar mensagem</string>
+    <string name="chat_record_voice_desc">Gravar mensagem de voz</string>
+    <string name="chat_recording_label">Gravando áudio</string>
+    <string name="chat_recording_cancel_desc">Cancelar gravação</string>
+    <string name="chat_recording_send_desc">Enviar áudio</string>
+    <string name="chat_voice_message_label">Mensagem de voz</string>
+    <string name="chat_voice_play_desc">Reproduzir mensagem de voz</string>
+    <string name="chat_voice_pause_desc">Pausar mensagem de voz</string>
+    <string name="chat_delete_message_desc">Excluir mensagem</string>
+    <string name="chat_confirm_delete_title">Excluir mensagem?</string>
+    <string name="chat_confirm_delete_body">Esta mensagem será removida do canal do grupo.</string>
+    <string name="chat_you_label">Você</string>
+    <string name="chat_open_shortcut">Chat</string>
+
+    <!-- Aviso de Mensagens Não Lidas -->
+    <string name="unread_alert_title_singular">Você tem uma nova mensagem</string>
+    <string name="unread_alert_title_plural">Você tem novas mensagens em %1$d grupos</string>
+    <string name="unread_alert_body_single">Grupo %1$s • %2$s enviou: %3$s</string>
+    <string name="unread_alert_open_chat">Abrir chat</string>
+    <string name="unread_alert_later">Depois</string>
+    <string name="unread_banner_singular">Nova mensagem em %1$s</string>
+    <string name="unread_banner_plural">Novas mensagens em %1$d grupos</string>
+    <string name="unread_banner_action">Ver</string>
 </resources>

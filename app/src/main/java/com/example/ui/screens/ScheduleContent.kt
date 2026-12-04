@@ -47,6 +47,7 @@ import com.example.ui.util.classifyScheduleBucket
 fun ScheduleContent(
     tasks: List<KanbanTask>,
     onTaskClick: (KanbanTask) -> Unit,
+    onHistoryClick: (KanbanTask) -> Unit,
     onMoveTask: (String, TaskStatus) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -148,6 +149,7 @@ fun ScheduleContent(
                         KanbanTaskCard(
                             task = task,
                             onCardClick = { onTaskClick(task) },
+                            onHistoryClick = { onHistoryClick(task) },
                             onMoveStatus = { next -> onMoveTask(task.id, next) },
                             showStatusPill = true
                         )

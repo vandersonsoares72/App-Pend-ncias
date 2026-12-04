@@ -2,12 +2,16 @@
   "entities": {
     "KanbanTask": {
       "title": "KanbanTask",
-      "description": "A scheduled user task tracked across Kanban workflow columns (PENDENTE, INICIADO, CONCLUIDO).",
+      "description": "A scheduled user task tracked across Kanban workflow columns (PENDENTE, INICIADO, CONCLUIDO) in a personal workspace.",
       "type": "object",
       "properties": {
         "userId": {
           "type": "string",
           "description": "Authenticated owner UID matching the parent user document."
+        },
+        "createdByName": {
+          "type": "string",
+          "description": "Optional display name of the task creator (1 to 80 characters)."
         },
         "title": {
           "type": "string",
@@ -36,6 +40,40 @@
           "format": "date-time",
           "description": "Optional scheduled due date and time stored as a Firestore Timestamp."
         },
+        "checklist": {
+          "type": "array",
+          "description": "Optional bounded list (0 to 30) of subtask check items ({ id, title, done })."
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Soft-delete flag indicating whether this task is currently in the trash bin."
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when the task was moved to trash."
+        },
+        "deletedByUid": {
+          "type": "string",
+          "description": "Optional UID of the user who moved the task to trash."
+        },
+        "deletedByName": {
+          "type": "string",
+          "description": "Optional display name of the user who moved the task to trash."
+        },
+        "lastAccessedByUid": {
+          "type": "string",
+          "description": "UID of the last user who created, opened, edited, or moved this task."
+        },
+        "lastAccessedByName": {
+          "type": "string",
+          "description": "Display name of the last user who accessed this task (1 to 80 characters)."
+        },
+        "lastAccessedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of last user access written via FieldValue.serverTimestamp()."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -57,12 +95,386 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "KanbanGroup": {
+      "title": "KanbanGroup",
+      "description": "Collaborative team workspace where all members can create, edit, advance, and track Kanban tasks.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Team group name (1 to 60 characters)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional team description (0 to 200 characters)."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Immutable UID of the group creator."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Immutable 8-character uppercase alphanumeric code used to join the group."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of member UIDs (1 to 50 members)."
+        },
+        "memberDirectory": {
+          "type": "object",
+          "description": "Map of UID -> { name, email } for group members."
+        },
+        "lastJoinCode": {
+          "type": "string",
+          "description": "Proof field set to inviteCode when a new member joins via code."
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent text or voice message in this group."
+        },
+        "lastMessageSenderUid": {
+          "type": "string",
+          "description": "UID of the member who sent the most recent message."
+        },
+        "lastMessageSenderName": {
+          "type": "string",
+          "description": "Display name of the member who sent the most recent message."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Short preview text for the latest message (0 to 140 characters)."
+        },
+        "lastMessageType": {
+          "type": "string",
+          "description": "Type of the most recent message.",
+          "enum": ["TEXT", "VOICE"]
+        },
+        "lastReadBy": {
+          "type": "object",
+          "description": "Map of member UID -> server timestamp marking when that member last read the group channel."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable group creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "ownerId",
+        "inviteCode",
+        "memberUids",
+        "memberDirectory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupKanbanTask": {
+      "title": "GroupKanbanTask",
+      "description": "Collaborative Kanban task inside a group tracking the last member who accessed or updated it.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "description": "Immutable parent group document ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Immutable creator UID."
+        },
+        "createdByName": {
+          "type": "string",
+          "description": "Immutable creator display name (1 to 80 characters)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short task title (1 to 120 characters)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional task notes (0 to 500 characters)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Kanban stage.",
+          "enum": ["PENDENTE", "INICIADO", "CONCLUIDO"]
+        },
+        "priority": {
+          "type": "string",
+          "description": "Task priority level.",
+          "enum": ["BAIXA", "MEDIA", "ALTA"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Category label (1 to 40 characters)."
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional scheduled due date and time."
+        },
+        "checklist": {
+          "type": "array",
+          "description": "Optional bounded list (0 to 30) of collaborative subtask check items ({ id, title, done })."
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Soft-delete flag indicating whether this task is currently in the group trash bin."
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when the task was moved to trash."
+        },
+        "deletedByUid": {
+          "type": "string",
+          "description": "Optional UID of the member who moved the task to trash."
+        },
+        "deletedByName": {
+          "type": "string",
+          "description": "Optional display name of the member who moved the task to trash."
+        },
+        "lastAccessedByUid": {
+          "type": "string",
+          "description": "UID of the last team member who accessed, edited, or moved the task."
+        },
+        "lastAccessedByName": {
+          "type": "string",
+          "description": "Display name of the last team member who accessed the task (1 to 80 characters)."
+        },
+        "lastAccessedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last access written via FieldValue.serverTimestamp()."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp."
+        }
+      },
+      "required": [
+        "groupId",
+        "userId",
+        "createdByName",
+        "title",
+        "description",
+        "status",
+        "priority",
+        "category",
+        "lastAccessedByUid",
+        "lastAccessedByName",
+        "lastAccessedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InviteCodeLookup": {
+      "title": "InviteCodeLookup",
+      "description": "Non-enumerable lookup mapping an 8-character secret invite code to a group ID without exposing PII.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "description": "Target group ID."
+        },
+        "groupName": {
+          "type": "string",
+          "description": "Target group display name."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Group owner UID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        }
+      },
+      "required": ["groupId", "groupName", "ownerId", "createdAt"]
+    },
+    "GroupInvite": {
+      "title": "GroupInvite",
+      "description": "Direct email invitation sent by a group member to invite a collaborator into a Kanban group.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "description": "Target group ID."
+        },
+        "groupName": {
+          "type": "string",
+          "description": "Target group name."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Matching 8-character group invite code."
+        },
+        "invitedEmail": {
+          "type": "string",
+          "description": "Lowercase email address of the invited user."
+        },
+        "invitedByUid": {
+          "type": "string",
+          "description": "UID of the member who sent the invite."
+        },
+        "invitedByName": {
+          "type": "string",
+          "description": "Display name of the member who sent the invite."
+        },
+        "status": {
+          "type": "string",
+          "description": "Invitation status.",
+          "enum": ["PENDENTE", "ACEITO", "RECUSADO"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp."
+        }
+      },
+      "required": [
+        "groupId",
+        "groupName",
+        "inviteCode",
+        "invitedEmail",
+        "invitedByUid",
+        "invitedByName",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TaskHistoryEntry": {
+      "title": "TaskHistoryEntry",
+      "description": "Immutable append-only audit log entry capturing each user action on a task (CRIADA, ACESSADA, EDITADA, MOVIDA, CHECKLIST, EXCLUIDA, RESTAURADA).",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "Type of user action recorded.",
+          "enum": ["CRIADA", "ACESSADA", "EDITADA", "MOVIDA", "CHECKLIST", "EXCLUIDA", "RESTAURADA"]
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "Authenticated UID of the user who performed the action."
+        },
+        "actorName": {
+          "type": "string",
+          "description": "Display name of the user who performed the action (1 to 80 characters)."
+        },
+        "details": {
+          "type": "string",
+          "description": "Human-readable description of the change or action (0 to 300 characters)."
+        },
+        "fromStatus": {
+          "type": "string",
+          "description": "Optional previous Kanban status for stage transitions.",
+          "enum": ["PENDENTE", "INICIADO", "CONCLUIDO"]
+        },
+        "toStatus": {
+          "type": "string",
+          "description": "Optional new Kanban status for creation or stage transitions.",
+          "enum": ["PENDENTE", "INICIADO", "CONCLUIDO"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["action", "actorUid", "actorName", "details", "createdAt"]
+    },
+    "GroupMessage": {
+      "title": "GroupMessage",
+      "description": "Real-time text or voice message exchanged among members of a Kanban group.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Message payload type.",
+          "enum": ["TEXT", "VOICE"]
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Authenticated UID of the group member who sent the message."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the sender (1 to 80 characters)."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text body for TEXT messages (1 to 1000 characters)."
+        },
+        "audioBase64": {
+          "type": "string",
+          "description": "Base64-encoded AAC/M4A voice recording for VOICE messages (bounded to 450000 chars)."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Voice clip duration in seconds (1 to 65)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["type", "senderUid", "senderName", "createdAt"]
     }
   },
   "firestore": {
     "/users/{userId}/tasks/{taskId}": {
       "schema": { "$ref": "#/entities/KanbanTask" },
-      "description": "User-scoped Kanban tasks collection isolated per authenticated Firebase user."
+      "description": "Personal user-scoped Kanban tasks collection."
+    },
+    "/users/{userId}/tasks/{taskId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/TaskHistoryEntry" },
+      "description": "Append-only action history log for a personal Kanban task."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/KanbanGroup" },
+      "description": "Collaborative team Kanban groups accessible only to members."
+    },
+    "/groups/{groupId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/GroupKanbanTask" },
+      "description": "Shared Kanban tasks belonging to a group, editable by any group member with last-access tracking."
+    },
+    "/groups/{groupId}/tasks/{taskId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/TaskHistoryEntry" },
+      "description": "Append-only action history log for a shared group Kanban task."
+    },
+    "/groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GroupMessage" },
+      "description": "Real-time text and voice communication channel scoped exclusively to group members."
+    },
+    "/invite_codes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCodeLookup" },
+      "description": "Direct get-only lookup table mapping secret invite codes to group IDs."
+    },
+    "/group_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/GroupInvite" },
+      "description": "Direct email invitations sent to teammates to join a group."
     }
   }
 }
